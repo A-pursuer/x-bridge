@@ -13,14 +13,14 @@
 #   UFW 不放行 8787（面板只走 Tailscale，公网无需可达）
 # - 安装后写 systemd drop-in 把监听地址改为 <TailscaleIP>:8787，并声明依赖
 #   tailscaled；开机若 Tailscale IP 尚未就绪，Restart=on-failure 会自动重试绑定
-# - 固定发行：v0.12.0，安装器与三架构tar摘要均已读回；不使用latest。
+# - 固定发行：v0.13.0，安装器与三架构tar摘要均已读回；不使用latest。
 # - 重复运行 = 升级：install.sh 自带旧二进制/数据库备份；监听 drop-in 幂等重写
 # - 前置：Tailscale 必须已安装并 up（本 snippet 检测不到 Tailscale IPv4 会直接退出）
 
 # 可长期保存到 Termius Snippet：
 GITHUB_REPO="A-pursuer/x-bridge"
 LISTEN_PORT="8787"
-BRIDGE_VERSION="v0.12.0"
+BRIDGE_VERSION="v0.13.0"
 BRIDGE_LOCAL_BINARY=""
 BRIDGE_LOCAL_SHA256=""
 INSTALLER_LOCAL=""
@@ -53,7 +53,7 @@ DATA_DIR="/usr/local/xboard-xui-bridge/data"
 DROPIN_DIR="/etc/systemd/system/${SERVICE_NAME}.service.d"
 DROPIN_FILE="${DROPIN_DIR}/listen.conf"
 LOCK_FILE="/var/lock/termius-xui-bridge.lock"
-INSTALL_SH_URL="${INSTALL_SH_URL:-https://raw.githubusercontent.com/${GITHUB_REPO}/v0.12.0/install.sh}"
+INSTALL_SH_URL="${INSTALL_SH_URL:-https://raw.githubusercontent.com/${GITHUB_REPO}/v0.13.0/install.sh}"
 
 info()  { echo "[INFO] $*"; }
 warn()  { echo "[WARN] $*" >&2; }
@@ -109,9 +109,9 @@ fi
 # Fetch/verify the candidate before the installer can alter the running binary/service.
 if [[ -z "${BRIDGE_LOCAL_BINARY:-}" ]]; then
   case "$(uname -m)" in
-    x86_64|amd64) release_arch="linux-amd64"; release_sha="dd692505a7d4878853d3367d1e1a69dc50d73c4cf126ee5f4d258b86221a63e9" ;;
-    aarch64|arm64) release_arch="linux-arm64"; release_sha="28a3e02bf309be16a4b85d24043ca54c94bbb4f687642602284e21437f2676e4" ;;
-    armv7l|armv7|armhf) release_arch="linux-arm"; release_sha="164ac43f58bffa3d16f87e5833e19a5439d911d3b25c658d3b7319b02eaace05" ;;
+    x86_64|amd64) release_arch="linux-amd64"; release_sha="537b1553d8f7ae7b2b15ebd67b73697631f4a60fe7891bd9e771a9ea7f35101e" ;;
+    aarch64|arm64) release_arch="linux-arm64"; release_sha="ce94d6e1e8cd5ffc5e1fae5cb537f749f62072487dff9acf747939cb47988487" ;;
+    armv7l|armv7|armhf) release_arch="linux-arm"; release_sha="bdb4b5716468c450f2be922c81f95187154ee71eeb5ce5c1848799d8dbc500ac" ;;
     *) die "不支持的系统架构" ;;
   esac
   tmp_release="$(mktemp -d /tmp/xbridge-release.XXXXXX)"
