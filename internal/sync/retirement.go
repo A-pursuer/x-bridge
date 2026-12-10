@@ -110,6 +110,20 @@ func (w *bridgeWorker) retireClients(ctx context.Context, remove map[string]stru
 				if err = w.xuiC.DelClientByEmail(ctx, email); err != nil {
 					return err
 				}
+				latest, e := w.xuiC.GetInbound(ctx, w.cfg.XuiInboundID)
+				if e != nil {
+					return e
+				}
+				remaining, e := w.parseExistingManagedClients(latest.RawSettings)
+				if e != nil {
+					return e
+				}
+				if _, present := remaining[email]; present {
+					return fmt.Errorf("panel still reports retired client")
+				}
+			}
+			if err = w.store.DeleteBaseline(ctx, w.cfg.Name, email); err != nil {
+				return err
 			}
 			r.State = "completed"
 			r.UpdatedAt = time.Now().Unix()

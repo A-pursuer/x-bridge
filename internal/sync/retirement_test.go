@@ -38,6 +38,8 @@ func TestRetirementPreservesFinalDeltaAndDoesNotBlindlyResend(t *testing.T) {
 					json.NewDecoder(r.Body).Decode(&v)
 					disabled = v["enable"] == false
 					io.WriteString(w, `{"success":true,"obj":true}`)
+				case "/panel/api/inbounds/get/1":
+					io.WriteString(w, `{"success":true,"obj":{"id":1,"settings":"{\"clients\":[]}"}}`)
 				case "/panel/api/inbounds/list":
 					io.WriteString(w, `{"success":true,"obj":[{"id":1,"clientStats":[{"email":"`+email+`","up":100,"down":200}]}]}`)
 				case "/panel/api/clients/del/" + email:
@@ -79,9 +81,15 @@ func TestRetirementPreservesFinalDeltaAndDoesNotBlindlyResend(t *testing.T) {
 			existing := map[string]xui.ClientSettings{email: {Email: email, Enable: true}}
 			step := func() {
 				t.Helper()
-				m := map[string]struct{}{email: {}}
+				m := map[string]struct{}{}
+				if _, present := existing[email]; present {
+					m[email] = struct{}{}
+				}
 				if e := worker.retireClients(ctx, m, existing); e != nil && !fail {
 					t.Fatal(e)
+				}
+				if deleted > 0 {
+					delete(existing, email)
 				}
 			}
 			step()

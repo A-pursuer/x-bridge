@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/xboard-bridge/xboard-xui-bridge/internal/protocol"
@@ -39,6 +40,7 @@ func (w *bridgeWorker) syncUsers(ctx context.Context) error {
 	// 的 WARN 输出带 trace_id 自然贯穿。
 	log := loggerFromCtx(ctx, w.log)
 
+	groupMoves, supportsMoves, movesErr := w.xboardC.PlanGroupMoves(ctx, w.cfg.XboardNodeID, w.cfg.XboardNodeType)
 	users, err := w.xboardC.FetchUsers(ctx, w.cfg.XboardNodeID, w.cfg.XboardNodeType)
 	if err != nil {
 		return fmt.Errorf("拉取 Xboard 用户：%w", err)
@@ -46,7 +48,7 @@ func (w *bridgeWorker) syncUsers(ctx context.Context) error {
 
 	inbound, err := w.xuiC.GetInbound(ctx, w.cfg.XuiInboundID)
 	if err != nil {
-		return fmt.Errorf("拉取 3x-ui inbound：%w", err)
+		return errors.Join(fmt.Errorf("拉取 3x-ui inbound：%w", err), w.reportBlockedGroupMoves(ctx, groupMoves, "panel_unavailable"))
 	}
 
 	wanted, err := w.buildWantedClients(users.Users)
@@ -80,18 +82,13 @@ func (w *bridgeWorker) syncUsers(ctx context.Context) error {
 	)
 
 	if err := w.applyAdd(ctx, toAdd); err != nil {
-		return err
+		return errors.Join(err, w.reportBlockedGroupMoves(ctx, groupMoves, "client_not_synced"))
 	}
 	if err := w.applyUpdate(ctx, toUpdate); err != nil {
-		return err
+		return errors.Join(err, w.reportBlockedGroupMoves(ctx, groupMoves, "client_not_synced"))
 	}
 
-	// store 侧同步基线：先把不再存在的清掉（避免"无主"基线占空间），再为新增 / 已存在的用户登记。
-	for email := range toDelete {
-		if err := w.store.DeleteBaseline(ctx, w.cfg.Name, email); err != nil {
-			return fmt.Errorf("删除基线 %s：%w", email, err)
-		}
-	}
+	// Retirement removes a baseline only after its own settlement and deletion readback.
 	for _, u := range users.Users {
 		email := protocol.MakeEmail(u.UUID, w.cfg.XboardNodeID)
 		if _, ok := wanted[email]; !ok {
@@ -118,7 +115,10 @@ func (w *bridgeWorker) syncUsers(ctx context.Context) error {
 			}
 		}
 	}
-	return retireErr
+	if supportsMoves {
+		movesErr = w.reportGroupMoves(ctx, groupMoves, users.Users, retireErr)
+	}
+	return errors.Join(retireErr, movesErr)
 }
 
 // buildWantedClients 把 Xboard 用户列表通过协议适配器转成 ClientSettings。
